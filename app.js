@@ -158,21 +158,22 @@ function istatistik(satir, ad) {
 async function superLigYukle(lig = "super") {
   const kod = ESPN_LIGLER[lig] || "tur.1";
   const gunler = [-1, 0, 1, 2].map(istanbulGun);
+  const yerel = location.hostname === "localhost" || location.hostname === "127.0.0.1";
   let puanCevabi;
   let macCevaplari = [];
-  try {
-    puanCevabi = await jsonGetir(`https://site.api.espn.com/apis/v2/sports/soccer/${kod}/standings`);
-    const sonuclar = await Promise.allSettled(
-      gunler.map((gun) => jsonGetir(`https://site.api.espn.com/apis/site/v2/sports/soccer/${kod}/scoreboard?dates=${gun}`))
-    );
-    macCevaplari = sonuclar.filter((s) => s.status === "fulfilled").map((s) => s.value);
-  } catch (e) {
+  if (!yerel) {
     const [puanYedek, macYedek] = await Promise.all([
       fetch(`veri/${lig}_puan.json`).then((r) => r.json()),
       fetch(`veri/${lig}_mac.json`).then((r) => r.json())
     ]);
     puanCevabi = puanYedek;
     macCevaplari = [macYedek];
+  } else {
+    puanCevabi = await jsonGetir(`https://site.api.espn.com/apis/v2/sports/soccer/${kod}/standings`);
+    const sonuclar = await Promise.allSettled(
+      gunler.map((gun) => jsonGetir(`https://site.api.espn.com/apis/site/v2/sports/soccer/${kod}/scoreboard?dates=${gun}`))
+    );
+    macCevaplari = sonuclar.filter((s) => s.status === "fulfilled").map((s) => s.value);
   }
 
   const gorulen = new Set();
