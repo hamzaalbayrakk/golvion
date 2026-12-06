@@ -16,10 +16,12 @@ jobs:
       - name: Verileri cek
         run: |
           mkdir -p veri
-          curl -s "https://site.api.espn.com/apis/v2/sports/soccer/tur.1/standings" -o veri/super_puan.json
-          curl -s "https://site.api.espn.com/apis/site/v2/sports/soccer/tur.1/scoreboard" -o veri/super_mac.json
-          curl -s "https://site.api.espn.com/apis/v2/sports/soccer/uefa.champions/standings" -o veri/champions_puan.json
-          curl -s "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard" -o veri/champions_mac.json
+          for pair in "super:tur.1" "champions:uefa.champions" "europa:uefa.europa" "konferans:uefa.europa.conf" "premier:eng.1" "laliga:esp.1" "seriea:ita.1" "bundesliga:ger.1" "ligue1:fra.1"; do
+            k="${pair%%:*}"
+            v="${pair##*:}"
+            curl -s "https://site.api.espn.com/apis/v2/sports/soccer/$v/standings" -o "veri/${k}_puan.json"
+            curl -s "https://site.api.espn.com/apis/site/v2/sports/soccer/$v/scoreboard" -o "veri/${k}_mac.json"
+          done
       - name: Kaydet
         run: |
           git config user.name "github-actions[bot]"
