@@ -121,8 +121,8 @@ function gunAnahtari(iso) {
 }
 
 async function jsonGetir(adres) {
-  const yerel = location.hostname === "localhost" || location.hostname === "127.0.0.1";
-  if (yerel) {
+  const proxyVar = !location.hostname.endsWith("github.io");
+  if (proxyVar) {
     const cevap = await fetch("/api?url=" + encodeURIComponent(adres));
     if (!cevap.ok) throw new Error("Veri alınamadı (" + cevap.status + ")");
     return cevap.json();
@@ -158,10 +158,10 @@ function istatistik(satir, ad) {
 async function superLigYukle(lig = "super") {
   const kod = ESPN_LIGLER[lig] || "tur.1";
   const gunler = [-1, 0, 1, 2].map(istanbulGun);
-  const yerel = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  const proxyVar = !location.hostname.endsWith("github.io");
   let puanCevabi;
   let macCevaplari = [];
-  if (!yerel) {
+  if (!proxyVar) {
     const [puanYedek, macYedek] = await Promise.all([
       fetch(`veri/${lig}_puan.json`).then((r) => r.json()),
       fetch(`veri/${lig}_mac.json`).then((r) => r.json())
@@ -298,9 +298,9 @@ async function turGetir(no) {
 
 async function birinciLigYukle() {
   try {
-    const yerel = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+    const proxyVar = !location.hostname.endsWith("github.io");
     const tffUrl = "https://www.tff.org/default.aspx?pageID=142";
-    const hedef = yerel
+    const hedef = proxyVar
       ? "/api?url=" + encodeURIComponent(tffUrl)
       : "https://api.allorigins.win/raw?url=" + encodeURIComponent(tffUrl);
     const html = await fetch(hedef).then((r) => {
@@ -933,8 +933,8 @@ async function krallikYukle(lig) {
     return;
   }
   try {
-    const yerel = location.hostname === "localhost" || location.hostname === "127.0.0.1";
-    const veri = yerel
+    const proxyVar = !location.hostname.endsWith("github.io");
+    const veri = proxyVar
       ? await jsonGetir(`https://site.api.espn.com/apis/site/v2/sports/soccer/${kod}/statistics`)
       : await fetch(`veri/${lig}_istatistik.json`).then((r) => r.json());
     const stats = veri.stats || [];
