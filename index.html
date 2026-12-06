@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Golvion — Canlı Skor, Puan Durumu &amp; İstatistik</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0e3b24">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230e3b24'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%23f0c14a' stroke-width='2'/%3E%3C/svg%3E">
+</head>
+<body>
+  <header class="ust-bar">
+    <div class="marka">
+      <div>
+        <p class="sezon" id="sezonYazi">2026-27 sezonu</p>
+        <h1 class="golvion-logo">G<span class="top-o" aria-hidden="true"><svg viewBox="0 0 36 36" width="28" height="28" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="18" cy="18" r="16" fill="#0d261a" stroke="#f0c14a" stroke-width="2.6"/><polygon points="18,10 25,15 22.3,23 13.7,23 11,15" fill="#f0c14a"/><path d="M18 2V10M33 13L25 15M27.5 31L22.3 23M8.5 31L13.7 23M3 13L11 15" stroke="#16a34a" stroke-width="2" stroke-linecap="round"/></svg></span>LVION</h1>
+      </div>
+    </div>
+    <p class="durum-yazi" id="durumYazi">Veriler yükleniyor…</p>
+    <button type="button" id="btnAmbiyans" class="arac-btn" title="Stadyum ambiyansı">🔇 Ambiyans</button>
+    <button type="button" id="btnTema" class="arac-btn" title="Tema değiştir">🎨 Gece</button>
+    <button type="button" id="btnKullanici" class="arac-btn">👤 Giriş Yap</button>
+    <button type="button" id="yenile" class="yenile">Yenile</button>
+  </header>
+
+  <main>
+    <div class="lig-sec" role="tablist" aria-label="Lig seç">
+      <button type="button" class="lig aktif" data-lig="super" role="tab" aria-selected="true">Trendyol Süper Lig</button>
+      <button type="button" class="lig" data-lig="birinci" role="tab" aria-selected="false">TFF 1. Lig</button>
+      <button type="button" class="lig" data-lig="champions" role="tab" aria-selected="false">Şampiyonlar Ligi</button>
+      <button type="button" class="lig" data-lig="europa" role="tab" aria-selected="false">Avrupa Ligi</button>
+      <button type="button" class="lig" data-lig="konferans" role="tab" aria-selected="false">Konferans Ligi</button>
+      <button type="button" class="lig" data-lig="premier" role="tab" aria-selected="false">Premier League</button>
+      <button type="button" class="lig" data-lig="laliga" role="tab" aria-selected="false">LaLiga</button>
+      <button type="button" class="lig" data-lig="seriea" role="tab" aria-selected="false">Serie A</button>
+      <button type="button" class="lig" data-lig="bundesliga" role="tab" aria-selected="false">Bundesliga</button>
+      <button type="button" class="lig" data-lig="ligue1" role="tab" aria-selected="false">Ligue 1</button>
+    </div>
+
+    <div class="arama-kutu">
+      <input type="search" id="takimAra" placeholder="Takım ara (ör. Galatasaray, Real Madrid)..." aria-label="Takım ara">
+    </div>
+
+    <section class="derbi-vitrin" id="derbiVitrin" hidden></section>
+
+    <section class="ozet" id="ozet" aria-live="polite"></section>
+
+    <section class="blok">
+      <div class="blok-baslik">
+        <h2>Maçlar</h2>
+        <div class="filtreler" id="filtreler">
+          <button type="button" class="filtre aktif" data-filtre="tumu">Tümü</button>
+          <button type="button" class="filtre" data-filtre="canli">Canlı</button>
+          <button type="button" class="filtre" data-filtre="bekleyen">Oynanacak</button>
+          <button type="button" class="filtre" data-filtre="biten">Biten</button>
+        </div>
+      </div>
+      <div id="maclar" class="maclar"></div>
+    </section>
+
+    <section class="blok">
+      <div class="blok-baslik">
+        <h2>Puan durumu</h2>
+        <div class="arac-butonlar">
+          <button type="button" class="arac-btn" id="btnKarsilastir">⚔️ Takım Karşılaştır</button>
+          <button type="button" class="arac-btn" id="btnSimulator">🧮 Puan Simülatörü</button>
+          <button type="button" class="arac-btn" id="btnEnIyi11">🏟️ Haftanın 11'i</button>
+        </div>
+        <p class="ipucu">A attığı gol, Y yediği gol. Yeşil çubuk atılanı, kırmızı çubuk yenileni gösterir.</p>
+      </div>
+      <div id="puan" class="puan-kutu"></div>
+      <ul class="lejant" id="lejant"></ul>
+    </section>
+
+    <section class="blok">
+      <div class="blok-baslik">
+        <h2>Gol &amp; Asist Krallığı</h2>
+        <p class="ipucu">Tam listeyi görmek için kutuya tıkla.</p>
+      </div>
+      <div class="krallik-sec" id="krallikSec">
+        <button type="button" class="krallik-kart" id="btnGolKralligi">
+          <span class="krallik-ikon">⚽</span>
+          <div>
+            <strong>Gol Krallığı</strong>
+            <small id="golKraliOzet">Yükleniyor…</small>
+          </div>
+        </button>
+        <button type="button" class="krallik-kart" id="btnAsistKralligi">
+          <span class="krallik-ikon">🎯</span>
+          <div>
+            <strong>Asist Krallığı</strong>
+            <small id="asistKraliOzet">Yükleniyor…</small>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <section class="blok hakkinda-kutu">
+      <div class="blok-baslik">
+        <h2>Golvion &amp; Hamza Albayrak Hakkında</h2>
+      </div>
+      <p>Merhaba! Ben <strong>Hamza Albayrak</strong>. Futbol tutkunları için Süper Lig, TFF 1. Lig, Avrupa kupaları ve dünyanın en büyük liglerini tek bir modern ekranda topladığım <strong>Golvion</strong>'u geliştirdim.</p>
+      <p>Canlı skorları takip etmeyi, takım reytinglerini incelemeyi, maç tahminleri yapmayı ve hemen aşağıdaki <strong>Siteyi Değerlendir &amp; Yorumlar</strong> bölümünden fikirlerini paylaşmayı unutma! Ayrıca sağ üstten <strong>⚡ Neon</strong> temasını denemeni mutlaka öneririm — geceleri stadyum atmosferini çok daha güçlü hissettiriyor.</p>
+    </section>
+    <section class="blok" id="siteYorumBolum">
+      <div class="blok-baslik">
+        <h2>Siteyi Değerlendir &amp; Yorumlar</h2>
+        <p class="ipucu" id="sitePuanOzet">Henüz değerlendirme yok</p>
+      </div>
+      <div class="yildiz-sec" id="yildizSec" aria-label="Puan ver">
+        <button type="button" class="yildiz-btn" data-puan="1">★</button>
+        <button type="button" class="yildiz-btn" data-puan="2">★</button>
+        <button type="button" class="yildiz-btn" data-puan="3">★</button>
+        <button type="button" class="yildiz-btn" data-puan="4">★</button>
+        <button type="button" class="yildiz-btn" data-puan="5">★</button>
+      </div>
+      <div class="yorum-form">
+        <input type="text" id="siteYorumInput" placeholder="Site hakkında düşünceni yaz...">
+        <button type="button" id="btnSiteYorumGonder" class="yenile">Gönder</button>
+      </div>
+      <ul class="yorum-listesi" id="siteYorumListesi"></ul>
+    </section>
+
+  </main>
+
+  <div id="golBildirim" class="gol-bildirim" hidden aria-live="assertive"></div>
+  <div id="detayModal" class="modal-arka" hidden aria-modal="true" role="dialog">
+    <div class="modal-kutu" id="detayKutu">
+      <button type="button" class="modal-kapat" id="modalKapat" aria-label="Kapat">&times;</button>
+      <div id="detayIcerik"></div>
+    </div>
+  </div>
+
+  <footer>
+    <p>Tribün · Trendyol Süper Lig ve TFF 1. Lig · 2026-27</p>
+  </footer>
+  <script src="app.js"></script>
+</body>
+</html>
