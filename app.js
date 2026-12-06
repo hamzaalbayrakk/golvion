@@ -128,7 +128,7 @@ async function jsonGetir(adres) {
     return cevap.json();
   }
   try {
-    const cevap = await fetch(adres);
+    const cevap = await fetch(adres, { referrerPolicy: "no-referrer" });
     if (cevap.ok) return cevap.json();
   } catch {}
   const yedek = await fetch("https://api.allorigins.win/raw?url=" + encodeURIComponent(adres));
