@@ -1,0 +1,1 @@
+{"Message":"API endpoint not found.","error":{"code":"not_found","message":"API endpoint not found.","hint":"Check the endpoint path in https://www.thesportsdb.com/.well-known/api-catalog"}}

@@ -122,12 +122,18 @@ function gunAnahtari(iso) {
 
 async function jsonGetir(adres) {
   const yerel = location.hostname === "localhost" || location.hostname === "127.0.0.1";
-  const hedef = yerel
-    ? "/api?url=" + encodeURIComponent(adres)
-    : adres;
-  const cevap = await fetch(hedef);
-  if (!cevap.ok) throw new Error("Veri alınamadı (" + cevap.status + ")");
-  return cevap.json();
+  if (yerel) {
+    const cevap = await fetch("/api?url=" + encodeURIComponent(adres));
+    if (!cevap.ok) throw new Error("Veri alınamadı (" + cevap.status + ")");
+    return cevap.json();
+  }
+  try {
+    const cevap = await fetch(adres);
+    if (cevap.ok) return cevap.json();
+  } catch {}
+  const yedek = await fetch("https://api.allorigins.win/raw?url=" + encodeURIComponent(adres));
+  if (!yedek.ok) throw new Error("Veri alınamadı (" + yedek.status + ")");
+  return yedek.json();
 }
 
 function bantSinifi(aciklama, sira, takimSayisi) {
@@ -279,7 +285,12 @@ async function turGetir(no) {
 
 async function birinciLigYukle() {
   try {
-    const html = await fetch("/api?url=" + encodeURIComponent("https://www.tff.org/default.aspx?pageID=142")).then((r) => {
+    const yerel = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+    const tffUrl = "https://www.tff.org/default.aspx?pageID=142";
+    const hedef = yerel
+      ? "/api?url=" + encodeURIComponent(tffUrl)
+      : "https://api.allorigins.win/raw?url=" + encodeURIComponent(tffUrl);
+    const html = await fetch(hedef).then((r) => {
       if (!r.ok) throw new Error("TFF " + r.status);
       return r.text();
     });
