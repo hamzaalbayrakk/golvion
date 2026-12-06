@@ -14,7 +14,7 @@ module.exports = async function handler(req, res) {
       headers: { "User-Agent": "Mozilla/5.0" }
     });
     const text = await r.text();
-    res.setHeader("Cache-Control", "s-maxage=30, stale-while-revalidate");
+    res.setHeader("Cache-Control", "no-store");
     res.setHeader(
       "Content-Type",
       hedef.startsWith("https://www.tff.org/")
