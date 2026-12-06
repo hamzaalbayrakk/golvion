@@ -158,11 +158,22 @@ function istatistik(satir, ad) {
 async function superLigYukle(lig = "super") {
   const kod = ESPN_LIGLER[lig] || "tur.1";
   const gunler = [-1, 0, 1, 2].map(istanbulGun);
-  const puanCevabi = await jsonGetir(`https://site.api.espn.com/apis/v2/sports/soccer/${kod}/standings`);
-  const sonuclar = await Promise.allSettled(
-    gunler.map((gun) => jsonGetir(`https://site.api.espn.com/apis/site/v2/sports/soccer/${kod}/scoreboard?dates=${gun}`))
-  );
-  const macCevaplari = sonuclar.filter((s) => s.status === "fulfilled").map((s) => s.value);
+  let puanCevabi;
+  let macCevaplari = [];
+  try {
+    puanCevabi = await jsonGetir(`https://site.api.espn.com/apis/v2/sports/soccer/${kod}/standings`);
+    const sonuclar = await Promise.allSettled(
+      gunler.map((gun) => jsonGetir(`https://site.api.espn.com/apis/site/v2/sports/soccer/${kod}/scoreboard?dates=${gun}`))
+    );
+    macCevaplari = sonuclar.filter((s) => s.status === "fulfilled").map((s) => s.value);
+  } catch (e) {
+    const [puanYedek, macYedek] = await Promise.all([
+      fetch(`veri/${lig}_puan.json`).then((r) => r.json()),
+      fetch(`veri/${lig}_mac.json`).then((r) => r.json())
+    ]);
+    puanCevabi = puanYedek;
+    macCevaplari = [macYedek];
+  }
 
   const gorulen = new Set();
   const maclar = [];
