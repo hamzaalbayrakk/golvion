@@ -21,6 +21,7 @@ jobs:
             v="${pair##*:}"
             curl -s "https://site.api.espn.com/apis/v2/sports/soccer/$v/standings" -o "veri/${k}_puan.json"
             curl -s "https://site.api.espn.com/apis/site/v2/sports/soccer/$v/scoreboard" -o "veri/${k}_mac.json"
+            curl -s "https://site.api.espn.com/apis/site/v2/sports/soccer/$v/statistics" -o "veri/${k}_istatistik.json"
           done
       - name: Kaydet
         run: |

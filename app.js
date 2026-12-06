@@ -933,7 +933,10 @@ async function krallikYukle(lig) {
     return;
   }
   try {
-    const veri = await jsonGetir(`https://site.api.espn.com/apis/site/v2/sports/soccer/${kod}/statistics`);
+    const yerel = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+    const veri = yerel
+      ? await jsonGetir(`https://site.api.espn.com/apis/site/v2/sports/soccer/${kod}/statistics`)
+      : await fetch(`veri/${lig}_istatistik.json`).then((r) => r.json());
     const stats = veri.stats || [];
     const cevir = (katAdi) => {
       const kat = stats.find((s) => s.name === katAdi);
