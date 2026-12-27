@@ -1497,3 +1497,44 @@ if ($("#btnAmbiyans")) {
     } catch {}
   });
 }
+
+function penaltiOyunuAc() {
+  let gol = 0;
+  let sut = 0;
+  let rekor = Number(localStorage.getItem("golvion-penalti-rekor") || 0);
+  const cizOyun = (mesaj = "Şut çekmek istediğin köşeyi seç!") => {
+    modalAc(`
+      <h2 style="margin:0 0 8px;color:#0e3b24;">🥅 Golvion Penaltı Mücadelesi</h2>
+      <p class="detay-alt" style="margin-bottom:14px;">Gol: <strong>${gol}</strong> · Şut: <strong>${sut}</strong> · Rekor: <strong>${rekor}</strong></p>
+      <div class="saha-433" style="text-align:center;gap:14px;">
+        <div style="font-size:38px;">🧤</div>
+        <p style="color:#fff;font-weight:700;margin:0;">${mesaj}</p>
+        <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
+          <button type="button" class="arac-btn penalti-yon" data-yon="sol">⬅️ Sol Köşe</button>
+          <button type="button" class="arac-btn penalti-yon" data-yon="orta">⬆️ Orta</button>
+          <button type="button" class="arac-btn penalti-yon" data-yon="sag">➡️ Sağ Köşe</button>
+        </div>
+      </div>
+    `);
+    document.querySelectorAll(".penalti-yon").forEach((b) => {
+      b.addEventListener("click", () => {
+        const secim = b.dataset.yon;
+        const kaleci = ["sol", "orta", "sag"][Math.floor(Math.random() * 3)];
+        sut += 1;
+        if (secim === kaleci) {
+          cizOyun(`❌ Kaleci ${kaleci} köşeden çıkardı!`);
+        } else {
+          gol += 1;
+          if (gol > rekor) {
+            rekor = gol;
+            localStorage.setItem("golvion-penalti-rekor", rekor);
+          }
+          golSesiCal();
+          cizOyun(`⚽ GOOOL! Kaleci ${kaleci} köşeye atladı!`);
+        }
+      });
+    });
+  };
+  cizOyun();
+}
+if ($("#btnPenalti")) $("#btnPenalti").addEventListener("click", penaltiOyunuAc);
