@@ -1499,42 +1499,126 @@ if ($("#btnAmbiyans")) {
 }
 
 function penaltiOyunuAc() {
-  let gol = 0;
-  let sut = 0;
-  let rekor = Number(localStorage.getItem("golvion-penalti-rekor") || 0);
-  const cizOyun = (mesaj = "Şut çekmek istediğin köşeyi seç!") => {
+  const takimlar = aktifPuan().map((t) => t.ad);
+  const varsayilan = takimlar.length >= 2 ? takimlar : ["Galatasaray", "Fenerbahçe", "Beşiktaş", "Trabzonspor"];
+  let benim = varsayilan[0];
+  let rakip = varsayilan[1] || varsayilan[0];
+  let tur = 1;
+  let sira = "sut"; // "sut" | "kurtar" | "bitti"
+  let benimSkor = 0;
+  let rakipSkor = 0;
+  let guc = 50;
+  let gucYon = 3;
+  let gucTimer = null;
+
+  const bolgeler = [
+    { id: "sol-ust", ad: "Sol Üst" },
+    { id: "orta-ust", ad: "Orta Üst" },
+    { id: "sag-ust", ad: "Sağ Üst" },
+    { id: "sol-alt", ad: "Sol Alt" },
+    { id: "orta-alt", ad: "Orta Alt" },
+    { id: "sag-alt", ad: "Sağ Alt" }
+  ];
+
+  const cizKurulum = () => {
+    clearInterval(gucTimer);
+    const sec = varsayilan.map((t) => `<option value="${t}">${t}</option>`).join("");
     modalAc(`
-      <h2 style="margin:0 0 8px;color:#0e3b24;">🥅 Golvion Penaltı Mücadelesi</h2>
-      <p class="detay-alt" style="margin-bottom:14px;">Gol: <strong>${gol}</strong> · Şut: <strong>${sut}</strong> · Rekor: <strong>${rekor}</strong></p>
-      <div class="saha-433" style="text-align:center;gap:14px;">
-        <div style="font-size:38px;">🧤</div>
-        <p style="color:#fff;font-weight:700;margin:0;">${mesaj}</p>
-        <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;">
-          <button type="button" class="arac-btn penalti-yon" data-yon="sol">⬅️ Sol Köşe</button>
-          <button type="button" class="arac-btn penalti-yon" data-yon="orta">⬆️ Orta</button>
-          <button type="button" class="arac-btn penalti-yon" data-yon="sag">➡️ Sağ Köşe</button>
-        </div>
+      <h2 style="margin:0 0 10px;color:#0e3b24;">🥅 Golvion Penaltı Turnuvası</h2>
+      <p class="detay-alt" style="margin-bottom:12px;">Takımını ve rakibini seç, 5 penaltılık seriye başla!</p>
+      <div class="tahmin-form" style="margin-bottom:14px;">
+        <select id="penBenim" class="secim-kutu">${sec}</select>
+        <span>vs</span>
+        <select id="penRakip" class="secim-kutu">${sec}</select>
       </div>
+      <button type="button" id="btnPenBasla" class="yenile" style="width:100%;">⚽ Maça Başla</button>
     `);
-    document.querySelectorAll(".penalti-yon").forEach((b) => {
-      b.addEventListener("click", () => {
-        const secim = b.dataset.yon;
-        const kaleci = ["sol", "orta", "sag"][Math.floor(Math.random() * 3)];
-        sut += 1;
-        if (secim === kaleci) {
-          cizOyun(`❌ Kaleci ${kaleci} köşeden çıkardı!`);
-        } else {
-          gol += 1;
-          if (gol > rekor) {
-            rekor = gol;
-            localStorage.setItem("golvion-penalti-rekor", rekor);
+    $("#penRakip").selectedIndex = 1;
+    $("#btnPenBasla").addEventListener("click", () => {
+      benim = $("#penBenim").value;
+      rakip = $("#penRakip").value;
+      tur = 1;
+      sira = "sut";
+      benimSkor = 0;
+      rakipSkor = 0;
+      cizSahne("Şut çekmek için köşeye tıkla!");
+    });
+  };
+
+  const cizSahne = (mesaj) => {
+    clearInterval(gucTimer);
+    if (sira === "bitti") {
+      const kazanan = benimSkor > rakipSkor ? `🏆 ${benim} Kazandı!` : benimSkor < rakipSkor ? `😔 ${rakip} Kazandı!` : "🤝 Berabere!";
+      modalAc(`
+        <h2 style="margin:0 0 10px;color:#0e3b24;">${kazanan}</h2>
+        <p class="skor-buyuk" style="text-align:center;margin:14px 0;">${benim} ${benimSkor} - ${rakipSkor} ${rakip}</p>
+        <button type="button" id="btnPenTekrar" class="yenile" style="width:100%;">🔄 Yeniden Oyna</button>
+      `);
+      $("#btnPenTekrar").addEventListener("click", cizKurulum);
+      return;
+    }
+
+    modalAc(`
+      <h2 style="margin:0 0 6px;color:#0e3b24;">🥅 ${benim} ${benimSkor} - ${rakipSkor} ${rakip}</h2>
+      <p class="detay-alt" style="margin-bottom:10px;">Tur ${tur}/5 · <strong>${sira === "sut" ? "⚽ Şut Sırası Sende" : "🧤 Kaleci Sensin — Kurtar!"}</strong></p>
+      <div class="kale-ag">
+        ${bolgeler.map((b) => `<button type="button" class="kale-bolge" data-bolge="${b.id}">${b.ad}</button>`).join("")}
+      </div>
+      ${sira === "sut" ? `
+      <div style="margin:10px 0;">
+        <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span>Şut Gücü</span><strong id="gucYazi">${guc}%</strong></div>
+        <div class="ist-bar"><i id="gucBar" style="width:${guc}%"></i></div>
+      </div>` : ""}
+      <p style="text-align:center;font-weight:700;margin:8px 0 0;color:#0e3b24;">${mesaj}</p>
+    `);
+
+    if (sira === "sut") {
+      gucTimer = setInterval(() => {
+        guc += gucYon;
+        if (guc >= 100 || guc <= 15) gucYon *= -1;
+        if ($("#gucBar")) $("#gucBar").style.width = guc + "%";
+        if ($("#gucYazi")) $("#gucYazi").textContent = guc + "%";
+      }, 30);
+    }
+
+    document.querySelectorAll(".kale-bolge").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        clearInterval(gucTimer);
+        const secim = btn.dataset.bolge;
+        const rastgele = bolgeler[Math.floor(Math.random() * bolgeler.length)].id;
+        if (sira === "sut") {
+          let sonuc = "";
+          if (guc > 88) {
+            sonuc = "💨 Çok sert vurdun, top auta gitti!";
+          } else if (secim === rastgele) {
+            sonuc = "🧤 Kaleci kurtardı!";
+          } else {
+            benimSkor += 1;
+            golSesiCal();
+            sonuc = "⚽ GOOOL! Müthiş şut!";
           }
-          golSesiCal();
-          cizOyun(`⚽ GOOOL! Kaleci ${kaleci} köşeye atladı!`);
+          sira = "kurtar";
+          cizSahne(sonuc);
+        } else {
+          let sonuc = "";
+          if (secim === rastgele) {
+            sonuc = "🧤 HARİKA KURTARIŞ! Köşeyi bildin!";
+          } else {
+            rakipSkor += 1;
+            sonuc = "⚽ Rakip golü attı!";
+          }
+          if (tur >= 5) {
+            sira = "bitti";
+          } else {
+            tur += 1;
+            sira = "sut";
+          }
+          cizSahne(sonuc);
         }
       });
     });
   };
-  cizOyun();
+
+  cizKurulum();
 }
 if ($("#btnPenalti")) $("#btnPenalti").addEventListener("click", penaltiOyunuAc);
