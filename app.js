@@ -751,6 +751,7 @@ async function macDetayAc(mac) {
         <span>-</span>
         <input type="number" id="tahminDep" min="0" max="20" placeholder="Dep">
         <button type="button" id="btnTahminKaydet" class="arac-btn">Tahmini Kaydet</button>
+        ${!mac.canli ? `<button type="button" id="btnHatirlat" class="arac-btn">🔔 Hatırlat</button>` : ""}
       </div>
       <p id="tahminDurum" class="detay-alt"></p>
     </div>` : ""}
@@ -803,6 +804,20 @@ async function macDetayAc(mac) {
       localStorage.setItem("tribun-tahminler", JSON.stringify(kayitlar));
       $("#tahminDurum").textContent = `Tahmin kaydedildi: ${mac.ev} ${ev} - ${dep} ${mac.dep}`;
     });
+    if ($("#btnHatirlat")) {
+      $("#btnHatirlat").addEventListener("click", async () => {
+        if ("Notification" in window && Notification.permission !== "granted") {
+          await Notification.requestPermission();
+        }
+        const kalan = Math.max(1000, mac.zaman - Date.now() - 5 * 60 * 1000);
+        setTimeout(() => {
+          if ("Notification" in window && Notification.permission === "granted") {
+            new Notification("Golvion Maç Hatırlatıcı", { body: `${mac.ev} - ${mac.dep} maçı 5 dakika içinde başlıyor!` });
+          }
+        }, Math.min(kalan, 2147483647));
+        $("#tahminDurum").textContent = "🔔 Maç başlamadan 5 dk önce bildirim ayarlandı!";
+      });
+    }
   }
 
   const golKutu = $("#detayGoller");
@@ -1212,7 +1227,8 @@ function kullaniciGuncelle() {
   const btn = $("#btnKullanici");
   if (!btn) return;
   const avatar = localStorage.getItem("tribun-avatar") || "⚽";
-  btn.textContent = durum.kullanici ? `${avatar} ${durum.kullanici} (Çıkış)` : "👤 Giriş Yap";
+  const tahminSayisi = Object.keys(JSON.parse(localStorage.getItem("tribun-tahminler") || "{}")).length;
+  btn.textContent = durum.kullanici ? `${avatar} ${durum.kullanici} (${tahminSayisi} Tahmin · Çıkış)` : "👤 Giriş Yap";
 }
 
 function girisModalAc() {
