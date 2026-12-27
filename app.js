@@ -43,6 +43,8 @@ const durum = {
   maclar: {},
   golKralligi: {},
   asistKralligi: {},
+  kadrolar: {},
+  pozisyonlar: {},
   birinciMaclar: [],
   birinciPuan: [],
   sezon: "2026-27",
@@ -86,6 +88,48 @@ function adYaz(ad) {
   return TURKCE_AD[ad] || ad;
 }
 
+const MEVKI_TR = {
+  Goalkeeper: "Kaleci",
+  Defender: "Defans",
+  Midfielder: "Orta Saha",
+  Forward: "Forvet",
+  "Centre-Back": "Stoper",
+  "Center-Back": "Stoper",
+  "Left-Back": "Sol Bek",
+  "Right-Back": "Sağ Bek",
+  LeftBack: "Sol Bek",
+  RightBack: "Sağ Bek",
+  Sweeper: "Libero",
+  "Defensive Midfielder": "Ön Libero",
+  "Central Midfielder": "Merkez Orta Saha",
+  "Attacking Midfielder": "Ofansif Orta Saha",
+  "Left Midfielder": "Sol Orta Saha",
+  "Right Midfielder": "Sağ Orta Saha",
+  "Left Winger": "Sol Kanat",
+  "Right Winger": "Sağ Kanat",
+  Striker: "Santrfor",
+  "Second Striker": "İkinci Forvet"
+};
+
+function mevkiTr(p) {
+  if (!p) return "";
+  return MEVKI_TR[p] || p;
+}
+
+function sezonYili() {
+  const m = (durum.sezon || "").match(/20\d\d/);
+  if (m) return m[0];
+  const simdi = new Date();
+  const y = simdi.getUTCFullYear();
+  return simdi.getUTCMonth() >= 6 ? String(y) : String(y - 1);
+}
+
+function aramaUygun(...metinler) {
+  if (!durum.arama) return true;
+  const aranan = durum.arama.toLocaleLowerCase("tr-TR");
+  return metinler.some((m) => m && m.toLocaleLowerCase("tr-TR").includes(aranan));
+}
+
 function istanbulGun(kaydir) {
   const parca = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Istanbul",
@@ -121,19 +165,20 @@ function gunAnahtari(iso) {
 }
 
 async function jsonGetir(adres) {
-  const proxyVar = !location.hostname.endsWith("github.io");
-  if (proxyVar) {
-    const cevap = await fetch("/api?url=" + encodeURIComponent(adres));
-    if (!cevap.ok) throw new Error("Veri alınamadı (" + cevap.status + ")");
-    return cevap.json();
-  }
+  // 1) Doğrudan dene (ESPN ve TheSportsDB CORS izni veriyor)
   try {
     const cevap = await fetch(adres, { referrerPolicy: "no-referrer" });
-    if (cevap.ok) return cevap.json();
+    if (cevap.ok) return await cevap.json();
   } catch {}
+  // 2) Yerel proxy dene (localhost:8080 sunucusu)
+  try {
+    const cevap = await fetch("/api?url=" + encodeURIComponent(adres));
+    if (cevap.ok) return await cevap.json();
+  } catch {}
+  // 3) Son çare: herkese açık proxy
   const yedek = await fetch("https://api.allorigins.win/raw?url=" + encodeURIComponent(adres));
   if (!yedek.ok) throw new Error("Veri alınamadı (" + yedek.status + ")");
-  return yedek.json();
+  return await yedek.json();
 }
 
 function bantSinifi(aciklama, sira, takimSayisi) {
@@ -157,24 +202,36 @@ function istatistik(satir, ad) {
 
 async function superLigYukle(lig = "super") {
   const kod = ESPN_LIGLER[lig] || "tur.1";
-  const gunler = [-1, 0, 1, 2].map(istanbulGun);
-  const proxyVar = !location.hostname.endsWith("github.io");
-  let puanCevabi;
+  const gunler = [-2, -1, 0, 1, 2, 3].map(istanbulGun);
+  let puanCevabi = null;
   let macCevaplari = [];
-  if (!proxyVar) {
-    const [puanYedek, macYedek] = await Promise.all([
-      fetch(`veri/${lig}_puan.json`).then((r) => r.json()),
-      fetch(`veri/${lig}_mac.json`).then((r) => r.json())
-    ]);
-    puanCevabi = puanYedek;
-    macCevaplari = [macYedek];
-  } else {
+
+  // 1) Canlı veriyi doğrudan ESPN'den çek (tarayıcıdan CORS izni var)
+  try {
     puanCevabi = await jsonGetir(`https://site.api.espn.com/apis/v2/sports/soccer/${kod}/standings`);
     const sonuclar = await Promise.allSettled(
       gunler.map((gun) => jsonGetir(`https://site.api.espn.com/apis/site/v2/sports/soccer/${kod}/scoreboard?dates=${gun}`))
     );
     macCevaplari = sonuclar.filter((s) => s.status === "fulfilled").map((s) => s.value);
+  } catch (e) {
+    console.warn("Canlı veri alınamadı, depodaki dosyaya geçiliyor:", e);
   }
+
+  // 2) Canlı gelmediyse depodaki güncel dosyaları kullan
+  if (!puanCevabi || !macCevaplari.length) {
+    try {
+      const [puanYedek, macYedek] = await Promise.all([
+        fetch(`veri/${lig}_puan.json`).then((r) => r.json()),
+        fetch(`veri/${lig}_mac.json`).then((r) => r.json())
+      ]);
+      if (!puanCevabi) puanCevabi = puanYedek;
+      macCevaplari.push(macYedek);
+    } catch (e) {
+      console.warn("Yedek veri dosyaları da okunamadı:", e);
+    }
+  }
+
+  if (!puanCevabi) throw new Error("Puan durumu alınamadı");
 
   const gorulen = new Set();
   const maclar = [];
@@ -505,7 +562,7 @@ function macKarti(mac) {
   const goller = mac.goller.length ? `<p class="goller">${mac.goller.join(" · ")}</p>` : "";
   const canli = mac.canli ? `<span class="rozet-canli">CANLI</span>` : "<span></span>";
   return `
-    <article class="mac${mac.canli ? " canli" : ""}">
+    <article class="mac${mac.canli ? " canli" : ""}" data-mac="${mac.id}">
       <div class="mac-ust">${canli}<span>${saatYaz(mac.iso)}</span></div>
       <div class="karsilasma">
         <div class="takim"><img alt="" src="${mac.evLogo}"><span>${mac.ev}</span></div>
@@ -518,20 +575,26 @@ function macKarti(mac) {
   `;
 }
 
+function gorunenMaclar() {
+  return aktifMaclar().filter((mac) => {
+    if (durum.filtre === "canli") return mac.canli;
+    if (durum.filtre === "biten") return mac.bitti;
+    if (durum.filtre === "bekleyen") return !mac.bitti && !mac.canli;
+    return true;
+  }).filter((mac) => aramaUygun(mac.ev, mac.dep));
+}
+
 function cizMaclar() {
   const kutu = $("#maclar");
   if (durum.hata && aktifMaclar().length === 0) {
     kutu.innerHTML = `<p class="hata">${durum.hata}</p>`;
     return;
   }
-  const filtreli = aktifMaclar().filter((mac) => {
-    if (durum.filtre === "canli") return mac.canli;
-    if (durum.filtre === "biten") return mac.bitti;
-    if (durum.filtre === "bekleyen") return !mac.bitti && !mac.canli;
-    return true;
-  });
+  const filtreli = gorunenMaclar();
   if (!filtreli.length) {
-    kutu.innerHTML = `<p class="bos">Bu filtrede maç yok. Başka bir filtreyi ya da diğer ligi dene.</p>`;
+    kutu.innerHTML = durum.arama
+      ? `<p class="bos">"${durum.arama}" ile eşleşen maç yok. Aramayı temizleyip dene.</p>`
+      : `<p class="bos">Bu filtrede maç yok. Başka bir filtreyi ya da diğer ligi dene.</p>`;
     return;
   }
   const gruplar = new Map();
@@ -547,20 +610,25 @@ function cizMaclar() {
 }
 
 function cizPuan() {
-  const puan = aktifPuan();
+  const tumPuan = aktifPuan();
+  const puan = tumPuan.filter((t) => aramaUygun(t.ad));
   const kutu = $("#puan");
   if (!puan.length) {
-    kutu.innerHTML = durum.hata ? "" : `<p class="bos">Puan durumu hazırlanıyor…</p>`;
+    if (!tumPuan.length) {
+      kutu.innerHTML = durum.hata ? `<p class="bos">${durum.hata}</p>` : `<p class="bos">Puan durumu hazırlanıyor…</p>`;
+    } else {
+      kutu.innerHTML = `<p class="bos">Aramayla eşleşen takım yok. Aramayı temizleyip dene.</p>`;
+    }
     return;
   }
   const tavan = Math.max(...puan.map((t) => Math.max(t.atilan, t.yenilen)), 1);
   const satirlar = puan.map((takim) => {
-    const sinif = bantSinifi(takim.aciklama, takim.sira, puan.length);
+    const sinif = bantSinifi(takim.aciklama, takim.sira, tumPuan.length);
     const averaj = (takim.averaj > 0 ? "+" : "") + takim.averaj;
     const att = Math.round((takim.atilan / tavan) * 100);
     const yedi = Math.round((takim.yenilen / tavan) * 100);
     return `
-      <tr class="${sinif}">
+      <tr class="${sinif}" data-sira="${takim.sira}">
         <td class="sira">${takim.sira}</td>
         <td class="takim-hucre">${takim.logo ? `<img alt="" src="${takim.logo}" onerror="this.style.display='none'">` : `<span class="takim-rozet">${takim.ad.slice(0, 2).toUpperCase()}</span>`}<span>${takim.ad}</span></td>
         <td>${takim.oynanan}</td>
@@ -808,6 +876,44 @@ async function macDetayAc(mac) {
   }
 }
 
+async function espnKadroCeh(kod, takimId) {
+  const yil = sezonYili();
+  const anahtar = `${kod}-${takimId}`;
+  if (durum.kadrolar[anahtar]) return durum.kadrolar[anahtar];
+  const listeUrl = `https://sports.core.api.espn.com/v2/sports/soccer/leagues/${kod}/seasons/${yil}/teams/${takimId}/athletes`;
+  const liste = await jsonGetir(listeUrl);
+  const referanslar = (liste.items || [])
+    .map((o) => (o.$ref || "").replace("http://", "https://"))
+    .filter(Boolean)
+    .slice(0, 40);
+  const cevaplar = await Promise.allSettled(referanslar.map((ref) => jsonGetir(ref)));
+  const oyuncular = cevaplar
+    .filter((c) => c.status === "fulfilled" && c.value && c.value.id)
+    .map((c) => ({
+      id: c.value.id,
+      no: c.value.jersey || "-",
+      ad: c.value.displayName || c.value.fullName || "",
+      mevki: mevkiTr(c.value.position?.displayName),
+      mevkiHam: c.value.position?.displayName || ""
+    }))
+    .filter((o) => o.ad);
+  durum.kadrolar[anahtar] = oyuncular;
+  return oyuncular;
+}
+
+async function oyuncuPozisyonGetir(id) {
+  if (!id) return "";
+  const anahtar = String(id);
+  if (durum.pozisyonlar[anahtar] !== undefined) return durum.pozisyonlar[anahtar];
+  try {
+    const a = await jsonGetir(`https://sports.core.api.espn.com/v2/sports/soccer/athletes/${anahtar}`);
+    durum.pozisyonlar[anahtar] = a?.position?.displayName || "";
+  } catch {
+    durum.pozisyonlar[anahtar] = "";
+  }
+  return durum.pozisyonlar[anahtar];
+}
+
 function takimReytingi(t) {
   if (!t || !t.oynanan) return 70.0;
   const macBasiPuan = t.puan / t.oynanan;
@@ -863,29 +969,27 @@ async function takimDetayAc(takim) {
   }
   try {
     let oyuncular = [];
+    const kod = ESPN_LIGLER[durum.lig] || "tur.1";
     if (durum.lig !== "birinci" && takim.id) {
-      const kod = ESPN_LIGLER[durum.lig] || "tur.1";
-      const veri = await jsonGetir(`https://site.api.espn.com/apis/site/v2/sports/soccer/${kod}/teams/${takim.id}/roster`);
-      const liste = veri.athletes || [];
-      oyuncular = liste.map((o) => ({
-        no: o.jersey || "-",
-        ad: o.displayName || o.fullName || "",
-        mevki: o.position?.abbreviation || o.position?.name || ""
-      }));
-    } else if (durum.lig === "birinci") {
-      const arama = await jsonGetir(`https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=${encodeURIComponent(takim.ad)}`);
+      oyuncular = await espnKadroCek(kod, takim.id);
+    }
+    if (!oyuncular.length) {
+      const aramaAdi = durum.lig === "birinci" ? takim.ad : (takim.ad || "");
+      const arama = await jsonGetir(`https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=${encodeURIComponent(aramaAdi)}`);
       const idTeam = arama.teams?.[0]?.idTeam;
       if (idTeam) {
         const veri = await jsonGetir(`https://www.thesportsdb.com/api/v1/json/123/lookup_all_players.php?id=${idTeam}`);
         oyuncular = (veri.player || []).map((o) => ({
           no: o.strNumber || "-",
           ad: o.strPlayer || "",
-          mevki: o.strPosition || ""
-        }));
+          mevki: mevkiTr(o.strPosition)
+        })).filter((o) => o.ad);
       }
     }
     kadroKutu.className = "";
     if (oyuncular.length) {
+      const mevkiSira = { "Kaleci": 0, "Defans": 1, "Stoper": 1, "Sol Bek": 1, "Sağ Bek": 1, "Libero": 1, "Ön Libero": 2, "Orta Saha": 2, "Merkez Orta Saha": 2, "Ofansif Orta Saha": 2, "Sol Orta Saha": 2, "Sağ Orta Saha": 2, "Forvet": 4, "Santrfor": 4, "İkinci Forvet": 4, "Sol Kanat": 3, "Sağ Kanat": 3 };
+      oyuncular.sort((a, b) => (mevkiSira[a.mevki] ?? 5) - (mevkiSira[b.mevki] ?? 5) || String(a.no).localeCompare(String(b.no), "tr"));
       const puanli = oyuncular.map((o, idx) => ({ ...o, reyt: oyuncuReytingi(o, reyt, idx) }));
       const kadroOrt = (puanli.reduce((s, x) => s + x.reyt, 0) / puanli.length).toFixed(2);
       kadroKutu.innerHTML = `
@@ -904,25 +1008,15 @@ async function takimDetayAc(takim) {
 $("#maclar").addEventListener("click", (e) => {
   const kart = e.target.closest(".mac");
   if (!kart) return;
-  const liste = aktifMaclar();
-  const filtreli = liste.filter((m) => {
-    if (durum.filtre === "canli") return m.canli;
-    if (durum.filtre === "bekleyen") return !m.canli && !m.bitti;
-    if (durum.filtre === "biten") return m.bitti;
-    return true;
-  });
-  const kartlar = Array.from(document.querySelectorAll("#maclar .mac"));
-  const idx = kartlar.indexOf(kart);
-  if (idx >= 0 && filtreli[idx]) macDetayAc(filtreli[idx]);
+  const mac = aktifMaclar().find((m) => String(m.id) === String(kart.dataset.mac));
+  if (mac) macDetayAc(mac);
 });
 
 $("#puan").addEventListener("click", (e) => {
   const satir = e.target.closest("tbody tr");
   if (!satir) return;
-  const liste = aktifPuan();
-  const satirlar = Array.from(document.querySelectorAll("#puan tbody tr"));
-  const idx = satirlar.indexOf(satir);
-  if (idx >= 0 && liste[idx]) takimDetayAc(liste[idx]);
+  const takim = aktifPuan().find((t) => String(t.sira) === String(satir.dataset.sira));
+  if (takim) takimDetayAc(takim);
 });
 
 async function krallikYukle(lig) {
@@ -933,14 +1027,17 @@ async function krallikYukle(lig) {
     return;
   }
   try {
-    const proxyVar = !location.hostname.endsWith("github.io");
-    const veri = proxyVar
-      ? await jsonGetir(`https://site.api.espn.com/apis/site/v2/sports/soccer/${kod}/statistics`)
-      : await fetch(`veri/${lig}_istatistik.json`).then((r) => r.json());
+    let veri = null;
+    try {
+      veri = await jsonGetir(`https://site.api.espn.com/apis/site/v2/sports/soccer/${kod}/statistics`);
+    } catch {
+      veri = await fetch(`veri/${lig}_istatistik.json`).then((r) => r.json());
+    }
     const stats = veri.stats || [];
     const cevir = (katAdi) => {
       const kat = stats.find((s) => s.name === katAdi);
-      return (kat?.leaders || []).slice(0, 20).map((l) => ({
+      return (kat?.leaders || []).slice(0, 30).map((l) => ({
+        id: l.athlete?.id || "",
         ad: l.athlete?.displayName || "",
         takim: adYaz(l.athlete?.team?.displayName || l.athlete?.team?.shortDisplayName || ""),
         deger: Number(l.value) || 0
@@ -1026,7 +1123,7 @@ function canliGolKontrol(maclar) {
 }
 
 yukle();
-setInterval(yukle, 45000);
+setInterval(yukle, 30000);
 
 function karsilastirModalAc() {
   const liste = aktifPuan();
@@ -1227,26 +1324,95 @@ if ($("#btnTema")) {
   });
 }
 
-function enIyi11ModalAc() {
-  const golculer = durum.golKralligi[durum.lig] || [];
-  const asistciler = durum.asistKralligi[durum.lig] || [];
+async function enIyi11ModalAc() {
+  const gol = durum.golKralligi[durum.lig] || [];
+  const asist = durum.asistKralligi[durum.lig] || [];
   const puan = aktifPuan();
-  const havuz = [...golculer, ...asistciler].map((o) => o.ad);
-  const benzersiz = [...new Set(havuz)];
-  while (benzersiz.length < 11 && puan.length) {
-    const t = puan[benzersiz.length % puan.length];
-    benzersiz.push(t.ad + " Yıldızı");
+  if (durum.lig === "birinci" || (!gol.length && !asist.length)) {
+    modalAc(`
+      <h2 style="margin:0 0 12px;color:#0e3b24;">🏟️ Haftanın En İyi 11'i</h2>
+      <p class="detay-bos">Bu lig için oyuncu istatistiği bulunamadı.</p>
+    `);
+    return;
   }
-  const onbir = benzersiz.slice(0, 11);
+
   modalAc(`
     <h2 style="margin:0 0 12px;color:#0e3b24;">🏟️ Haftanın En İyi 11'i (4-3-3)</h2>
-    <div class="saha-433">
-      <div class="saha-satir">${onbir.slice(0, 3).map((ad) => `<span class="saha-oyuncu">⚽ ${ad}</span>`).join("")}</div>
-      <div class="saha-satir">${onbir.slice(3, 6).map((ad) => `<span class="saha-oyuncu">🎯 ${ad}</span>`).join("")}</div>
-      <div class="saha-satir">${onbir.slice(6, 10).map((ad) => `<span class="saha-oyuncu">🛡️ ${ad}</span>`).join("")}</div>
-      <div class="saha-satir"><span class="saha-oyuncu">🧤 ${onbir[10] || "Kaleci"}</span></div>
-    </div>
+    <div id="onbirKutu" class="detay-yukleniyor">Oyuncu pozisyonları alınıyor, birkaç saniye sürebilir…</div>
   `);
+
+  // 1) Gol + asist liderlerinden aday havuzu kur
+  const havuz = new Map();
+  gol.forEach((o) => havuz.set(String(o.id), { ...o, gol: o.deger, asist: 0, katki: o.deger * 3 }));
+  asist.forEach((o) => {
+    const m = havuz.get(String(o.id));
+    if (m) {
+      m.asist = o.deger;
+      m.katki += o.deger * 2;
+    } else {
+      havuz.set(String(o.id), { ...o, gol: 0, asist: o.deger, katki: o.deger * 2 });
+    }
+  });
+  const adaylar = [...havuz.values()].filter((a) => a.ad).sort((a, b) => b.katki - a.katki).slice(0, 30);
+
+  // 2) Her adayın gerçek mevkiisini çek
+  await Promise.all(adaylar.map((a) => oyuncuPozisyonGetir(a.id)));
+  adaylar.forEach((a) => { a.mevki = durum.pozisyonlar[String(a.id)] || ""; });
+
+  const kaleci = [];
+  const defans = [];
+  const orta = [];
+  const forvet = [];
+  adaylar.forEach((a) => {
+    if (a.mevki === "Goalkeeper") kaleci.push(a);
+    else if (a.mevki === "Defender") defans.push(a);
+    else if (a.mevki === "Midfielder") orta.push(a);
+    else forvet.push(a);
+  });
+
+  // 3) Eksik mevkileri en iyi savunma / en çok gol atan takımların kadrosundan doldur
+  const savunmaTakimi = [...puan].filter((t) => t.oynanan > 0).sort((a, b) => a.yenilen - b.yenilen)[0] || puan[0];
+  const atakTakimi = [...puan].filter((t) => t.oynanan > 0).sort((a, b) => b.atilan - a.atilan)[0] || puan[0];
+  if (savunmaTakimi && savunmaTakimi.id) {
+    const kod = ESPN_LIGLER[durum.lig];
+    let kadroS = [];
+    let kadroA = [];
+    const cekS = espnKadroCeh(kod, savunmaTakimi.id).then((k) => { kadroS = k; }).catch(() => {});
+    const cekA = atakTakimi && atakTakimi.id !== savunmaTakimi.id
+      ? espnKadroCeh(kod, atakTakimi.id).then((k) => { kadroA = k; }).catch(() => {})
+      : Promise.resolve();
+    await Promise.all([cekS, cekA]);
+    const secili = new Set(adaylar.map((a) => String(a.id)));
+    const doldur = (dizi, hedef, kaynak, mevkiHam, etiket) => {
+      for (const o of kaynak) {
+        if (dizi.length >= hedef) break;
+        if (secili.has(String(o.id))) continue;
+        if (mevkiHam && o.mevkiHam !== mevkiHam) continue;
+        const takimAdi = kaynak === kadroA ? atakTakimi.ad : savunmaTakimi.ad;
+        dizi.push({ ad: o.ad, takim: takimAdi, mevki: o.mevki || etiket, gol: 0, asist: 0, yedek: true });
+      }
+    };
+    doldur(kaleci, 1, kadroS, "Goalkeeper", "Kaleci");
+    doldur(defans, 4, kadroS, "Defender", "Defans");
+    doldur(orta, 3, kadroS, "Midfielder", "Orta Saha");
+    doldur(forvet, 3, kadroA.length ? kadroA : kadroS, "Forward", "Forvet");
+  }
+
+  const kutu = $("#onbirKutu");
+  if (!kutu) return;
+  const kart = (o, etiket) => o
+    ? `<span class="saha-oyuncu">${etiket}<br><strong>${o.ad}</strong><small>${o.takim || ""}${o.gol ? " · " + o.gol + " gol" : ""}${o.asist ? " · " + o.asist + " asist" : ""}</small></span>`
+    : `<span class="saha-oyuncu">${etiket}<br><strong>—</strong></span>`;
+  kutu.className = "";
+  kutu.innerHTML = `
+    <div class="saha-433">
+      <div class="saha-satir">${forvet.slice(0, 3).map((o) => kart(o, "Forvet")).join("")}</div>
+      <div class="saha-satir">${orta.slice(0, 3).map((o) => kart(o, "Orta Saha")).join("")}</div>
+      <div class="saha-satir">${defans.slice(0, 4).map((o) => kart(o, "Defans")).join("")}</div>
+      <div class="saha-satir">${kart(kaleci[0], "Kaleci")}</div>
+    </div>
+    <p class="detay-alt">Forvetler gol/asist katkısına, eksik mevkiler ligın en az gol yiyen takımının (${savunmaTakimi ? savunmaTakimi.ad : "-"}) kadrosundan seçildi.</p>
+  `;
 }
 if ($("#btnEnIyi11")) $("#btnEnIyi11").addEventListener("click", enIyi11ModalAc);
 
