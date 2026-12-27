@@ -1511,6 +1511,18 @@ function penaltiOyunuAc() {
   let gucYon = 3;
   let gucTimer = null;
 
+  const bolgeKonum = {
+    "sol-ust": { x: "16%", y: "22%" },
+    "orta-ust": { x: "50%", y: "22%" },
+    "sag-ust": { x: "84%", y: "22%" },
+    "sol-alt": { x: "16%", y: "72%" },
+    "orta-alt": { x: "50%", y: "72%" },
+    "sag-alt": { x: "84%", y: "72%" }
+  };
+  const takimGucuBul = (ad) => {
+    const t = aktifPuan().find((x) => x.ad === ad);
+    return t ? takimReytingi(t) : 75;
+  };
   const bolgeler = [
     { id: "sol-ust", ad: "Sol Üst" },
     { id: "orta-ust", ad: "Orta Üst" },
@@ -1561,7 +1573,9 @@ function penaltiOyunuAc() {
     modalAc(`
       <h2 style="margin:0 0 6px;color:#0e3b24;">🥅 ${benim} ${benimSkor} - ${rakipSkor} ${rakip}</h2>
       <p class="detay-alt" style="margin-bottom:10px;">Tur ${tur}/5 · <strong>${sira === "sut" ? "⚽ Şut Sırası Sende" : "🧤 Kaleci Sensin — Kurtar!"}</strong></p>
-      <div class="kale-ag">
+      <div class="kale-ag" style="position:relative;">
+        <div id="penKaleci" class="pen-kaleci">🧤</div>
+        <div id="penTop" class="pen-top">⚽</div>
         ${bolgeler.map((b) => `<button type="button" class="kale-bolge" data-bolge="${b.id}">${b.ad}</button>`).join("")}
       </div>
       ${sira === "sut" ? `
@@ -1581,40 +1595,65 @@ function penaltiOyunuAc() {
       }, 30);
     }
 
+    let kilitli = false;
     document.querySelectorAll(".kale-bolge").forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (kilitli) return;
+        kilitli = true;
         clearInterval(gucTimer);
         const secim = btn.dataset.bolge;
         const rastgele = bolgeler[Math.floor(Math.random() * bolgeler.length)].id;
-        if (sira === "sut") {
-          let sonuc = "";
-          if (guc > 88) {
-            sonuc = "💨 Çok sert vurdun, top auta gitti!";
-          } else if (secim === rastgele) {
-            sonuc = "🧤 Kaleci kurtardı!";
-          } else {
-            benimSkor += 1;
-            golSesiCal();
-            sonuc = "⚽ GOOOL! Müthiş şut!";
-          }
-          sira = "kurtar";
-          cizSahne(sonuc);
-        } else {
-          let sonuc = "";
-          if (secim === rastgele) {
-            sonuc = "🧤 HARİKA KURTARIŞ! Köşeyi bildin!";
-          } else {
-            rakipSkor += 1;
-            sonuc = "⚽ Rakip golü attı!";
-          }
-          if (tur >= 5) {
-            sira = "bitti";
-          } else {
-            tur += 1;
-            sira = "sut";
-          }
-          cizSahne(sonuc);
+        const benimGuc = takimGucuBul(benim);
+        const rakipGuc = takimGucuBul(rakip);
+
+        const topHedef = sira === "sut" ? (guc > 90 ? { x: "50%", y: "-25%" } : bolgeKonum[secim]) : bolgeKonum[rastgele];
+        const kaleciHedef = sira === "sut" ? bolgeKonum[rastgele] : bolgeKonum[secim];
+        if ($("#penTop")) {
+          $("#penTop").style.left = topHedef.x;
+          $("#penTop").style.top = topHedef.y;
+          $("#penTop").style.transform = "translate(-50%, -50%) scale(0.75) rotate(360deg)";
         }
+        if ($("#penKaleci")) {
+          $("#penKaleci").style.left = kaleciHedef.x;
+          $("#penKaleci").style.top = kaleciHedef.y;
+          $("#penKaleci").style.transform = "translate(-50%, -50%) scale(1.15)";
+        }
+
+        setTimeout(() => {
+          if (sira === "sut") {
+            let sonuc = "";
+            const kurtarisSansi = secim === rastgele ? (rakipGuc / 100) : 0;
+            if (guc > 90) {
+              sonuc = "💨 Çok sert vurdun, top auta gitti!";
+            } else if (secim === rastgele && Math.random() < kurtarisSansi) {
+              sonuc = `🧤 ${rakip} kalecisi (Reyting ${rakipGuc}) kurtardı!`;
+            } else {
+              benimSkor += 1;
+              golSesiCal();
+              sonuc = `⚽ GOOOL! ${benim} (Reyting ${benimGuc}) affetmedi!`;
+            }
+            sira = "kurtar";
+            cizSahne(sonuc);
+          } else {
+            let sonuc = "";
+            const golSansi = secim === rastgele ? 0.15 : (rakipGuc / 105);
+            if (secim === rastgele && Math.random() > 0.2) {
+              sonuc = `🧤 HARİKA KURTARIŞ! ${benim} kalecisi geçit vermedi!`;
+            } else if (Math.random() < golSansi) {
+              rakipSkor += 1;
+              sonuc = `⚽ ${rakip} golü attı!`;
+            } else {
+              sonuc = `💨 ${rakip} şutu auta attı!`;
+            }
+            if (tur >= 5) {
+              sira = "bitti";
+            } else {
+              tur += 1;
+              sira = "sut";
+            }
+            cizSahne(sonuc);
+          }
+        }, 650);
       });
     });
   };
